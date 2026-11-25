@@ -80,7 +80,7 @@ case "$cmd" in
     run)
         config=${1:?usage: bash aws/run.sh run CONFIG [--allow-test]}; shift
         [ -f "$config" ] || { echo "no such config: $config" >&2; exit 2; }
-        if pgrep -f "aws/run.sh __pipeline" >/dev/null; then echo "a pipeline is already running" >&2; exit 2; fi
+        if pgrep -f "[a]ws/run.sh __pipeline" >/dev/null; then echo "a pipeline is already running" >&2; exit 2; fi
         log="aws/logs/$(basename "$config" .json)_$(date +%Y%m%d-%H%M%S).out"
         nohup bash aws/run.sh __pipeline "$config" "$@" >"$log" 2>&1 </dev/null &
         echo "started pid $! -> $log"
@@ -89,7 +89,7 @@ case "$cmd" in
         pipeline "$@"
         ;;
     status)
-        pgrep -af "aws/run.sh __pipeline" || echo "no pipeline running"
+        pgrep -af "[a]ws/run.sh __pipeline" || echo "no pipeline running"
         nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total --format=csv,noheader || true
         find "$WERCAL_DATA_DIR" -path '*/hyps/*.jsonl' -printf '%p ' -exec sh -c 'wc -l < "$1"' _ {} \; 2>/dev/null | sed "s|$WERCAL_DATA_DIR/||" | sort
         latest=$(ls -t aws/logs/*.out 2>/dev/null | head -1)
