@@ -255,6 +255,14 @@ def test_complete_local_orchestration_with_fake_asr(tmp_path, monkeypatch):
     assert np.isfinite(predictions.predicted_wer).all()
     provenance = read_json(paths.DATA_DIR / "evaluation/provenance.json")
     assert len(provenance["responses"]) == 6
+    # A regularization override writes its own report and leaves the main one untouched.
+    run_evaluation(config, ablate_families=False, regularization=3.0)
+    override = read_json(paths.DATA_DIR / "evaluation_reg3/provenance.json")
+    assert override["config"]["regularization"] == 3.0
+    assert read_json(paths.DATA_DIR / "evaluation/provenance.json")["config"]["regularization"] == 1.0
+    from wercal.experiment import run_analysis
+    run_analysis(config)
+    assert (paths.DATA_DIR / "analysis/score_consistency.csv").exists()
     # Modified response files cannot silently enter a report.
     model, dataset = config.tasks[0]
     response_path = paths.responses_path(model.id, dataset.corpus, dataset.split)
@@ -308,3 +316,41 @@ def test_transformers_adapter_obeys_model_specific_generation_contract(tmp_path,
     sf.write(wav, np.zeros(31 * 16000), 16000)
     runner = TransformersRunner(ModelSpec("fake/model", "fake"), "cpu")
     assert runner.transcribe([wav]) == ["hello"]
+
+
+def test_analysis_reports_consistency_and_latent_summaries():
+    from wercal.eval.analysis import analyze
+    rows = []
+    # Model "d" degrades far more on the noisy domain: its proxy must be the largest.
+    for model, errors, noisy_factor in [("a", 1, 2), ("b", 2, 2), ("c", 3, 2), ("d", 1, 6)]:
+        for split, factor in [("dev-clean", 1), ("dev-other", noisy_factor)]:
+            for uid, n in [("u1", 10), ("u2", 20), ("u3", 40)]:
+                rows.append({"model": model, "dataset": "librispeech", "split": split, "utt_id": uid,
+                             "n_ref": n, "sub": min(n, errors * factor), "del": 0, "ins": 0})
+    result = analyze(pd.DataFrame(rows))
+    consistency = result["score_consistency"].set_index("model")
+    assert consistency.loc["a", "max_over_min"] == pytest.approx(1, abs=0.35)
+    assert consistency.loc["d", "max_over_min"] > consistency.loc["a", "max_over_min"]
+    proxies = result["robustness_proxies"].set_index("model")["other_vs_clean"]
+    assert proxies.idxmax() == "d"
+    assert set(result["irt_abilities"].dimensions) == {1, 2}
+    assert set(result["irt_items_by_domain"].domain) == {"librispeech/dev-clean", "librispeech/dev-other"}
+    assert not result["ability_proxy_correlations"].empty
+
+
+def test_ami_ihm_and_sdm_manifests_sample_the_same_segments(monkeypatch):
+    from wercal.data import manifest
+    segments = [(f"EN2002a_MEE{s:03d}_{t:07d}_{t + 50:07d}", f"word {t}") for s in range(3) for t in range(0, 4000, 100)]
+
+    def fake_stream(corpus, split, audio=False):
+        for i, (rest, text) in enumerate(segments):
+            meeting, speaker_time = rest.split("_", 1)
+            mic = "sdm" if corpus == "ami_sdm" else f"H0{i % 4}"
+            yield {"audio_id": f"AMI_{meeting}_{mic}_{speaker_time}", "text": text}
+
+    monkeypatch.setattr(manifest, "stream_split", fake_stream)
+    ihm = manifest.build_manifest("ami_ihm", "dev", n=15, seed=3)
+    sdm = manifest.build_manifest("ami_sdm", "dev", n=15, seed=3)
+    assert len(ihm) == 15
+    assert sorted(manifest.pairing_key("ami_ihm", u) for u in ihm.utt_id) == \
+        sorted(manifest.pairing_key("ami_sdm", u) for u in sdm.utt_id)

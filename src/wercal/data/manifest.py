@@ -1,4 +1,5 @@
 import argparse
+import re
 from itertools import islice
 
 import pandas as pd
@@ -6,6 +7,11 @@ import pandas as pd
 from wercal.data.corpora import CORPORA, stream_split
 from wercal.normalize import normalize
 from wercal.paths import manifest_path
+
+
+def pairing_key(corpus, utt_id):
+    # AMI ids embed the microphone (H00..H03 or sdm); drop it so IHM and SDM sample the same segments.
+    return re.sub(r"^(AMI_[^_]+)_[^_]+_", r"_", utt_id) if corpus.startswith("ami") else utt_id
 
 
 def build_manifest(corpus, split, n, seed=0, min_words=1, max_rows=None):
@@ -18,9 +24,11 @@ def build_manifest(corpus, split, n, seed=0, min_words=1, max_rows=None):
             rows.append({"dataset": corpus, "split": split, "utt_id": str(ex[id_col]), "ref_raw": ex["text"], "ref": ref, "n_ref": len(ref.split())})
     if not rows:
         raise ValueError(f"{corpus}/{split}: no scorable utterances found")
-    pool=pd.DataFrame(rows).sort_values("utt_id", ignore_index=True)
-    if pool.utt_id.duplicated().any():
+    pool=pd.DataFrame(rows)
+    pool["key"]=[pairing_key(corpus, u) for u in pool.utt_id]
+    if pool.utt_id.duplicated().any() or pool.key.duplicated().any():
         raise ValueError(f"{corpus}/{split}: duplicate utterance ids in source data")
+    pool=pool.sort_values("key", ignore_index=True).drop(columns="key")
     return pool.sample(n=min(n, len(pool)), random_state=seed).sort_values("utt_id", ignore_index=True)
 
 

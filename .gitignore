@@ -16,3 +16,5 @@ data/*
 *.flac
 *.egg-info/
 .pytest_cache/
+aws/logs/
+aws/environment-*.txt

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 import platform
 import subprocess
 from dataclasses import asdict, replace
@@ -87,9 +88,9 @@ def run_task(config, task_id, device, batch_size):
     LOG.info("%s %s: WER %.2f%%", model.id, dataset.domain, 100 * corpus_wer(responses))
 
 
-def run_evaluation(config, ablate_families):
+def load_responses(config):
+    """Read every task's verified response file; returns (rows, {relative path: sha256})."""
     import pandas as pd
-    from wercal.eval.cross_dataset import evaluate
     frames, hashes = [], {}
     for model, dataset in config.tasks:
         path = paths.responses_path(model.id, dataset.corpus, dataset.split)
@@ -104,12 +105,34 @@ def run_evaluation(config, ablate_families):
             raise ValueError(f"incorrect response identity: {path}")
         hashes[str(path.relative_to(paths.DATA_DIR))] = file_hash(path)
         frames.append(frame)
+    return pd.concat(frames, ignore_index=True), hashes
+
+
+def run_analysis(config):
+    from wercal.eval.analysis import analyze
+    rows, hashes = load_responses(config)
+    result = paths.DATA_DIR / "analysis"
+    result.mkdir(parents=True, exist_ok=True)
+    for name, frame in analyze(rows, config.regularization, config.seed).items():
+        frame.to_csv(result / f"{name}.csv", index=False)
+    write_json(result / "provenance.json", {"experiment_sha256": config.identity, "responses": hashes,
+                                            "created_utc": datetime.now(timezone.utc).isoformat()})
+    print(f"Analysis: {result}")
+
+
+def run_evaluation(config, ablate_families, regularization=None):
+    from wercal.eval.cross_dataset import evaluate
+    rows, hashes = load_responses(config)
+    # Evaluation-only override: tune IRT regularization on dev without re-running inference.
+    suffix = "" if regularization is None else f"_reg{regularization:g}"
+    if regularization is not None:
+        config = replace(config, regularization=regularization)
     wer, predictions, skipped = evaluate(
-        pd.concat(frames, ignore_index=True), methods=config.methods,
+        rows, methods=config.methods,
         regularization=config.regularization, seed=config.seed,
         families={model.id: model.family for model in config.models}, ablate_families=ablate_families,
     )
-    result = paths.DATA_DIR / ("evaluation_ablations" if ablate_families else "evaluation")
+    result = paths.DATA_DIR / (("evaluation_ablations" if ablate_families else "evaluation") + suffix)
     result.mkdir(parents=True, exist_ok=True)
     wer.to_csv(result / "wer.csv", index=False)
     predictions.to_csv(result / "predictions.csv", index=False)
@@ -146,6 +169,9 @@ def main(argv=None):
     run.add_argument("--batch-size", type=int, default=1)
     evaluation = sub.add_parser("evaluate")
     evaluation.add_argument("--ablate-families", action="store_true")
+    evaluation.add_argument("--regularization", type=float,
+                            help="override IRT L2 strength; writes evaluation*_reg<value>/")
+    sub.add_parser("analyze", help="score consistency and latent-dimension summaries over all models")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     config = load_config(args.config)
@@ -166,8 +192,12 @@ def main(argv=None):
         prepare(config)
     elif args.stage == "run-task":
         run_task(config, args.task_id, args.device, args.batch_size)
+    elif args.stage == "analyze":
+        run_analysis(config)
     else:
-        run_evaluation(config, args.ablate_families)
+        if args.regularization is not None and not (args.regularization > 0 and math.isfinite(args.regularization)):
+            parser.error("--regularization must be positive and finite")
+        run_evaluation(config, args.ablate_families, args.regularization)
 
 
 if __name__ == "__main__":
