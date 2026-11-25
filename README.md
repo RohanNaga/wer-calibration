@@ -31,10 +31,17 @@ Each split is subsampled with a fixed seed. No ASR model is trained; all models 
 
 ## Setup
 
+For the packaged Delta workflow, start with [DELTA_QUICKSTART.md](DELTA_QUICKSTART.md).
+
+The runnable experiment setup is documented in [docs/experiments.md](docs/experiments.md).
+Start with `python -m wercal.experiment --config configs/pilot_dev.json plan`.
+For a complete offline scoring-to-calibration check, run `python -m wercal.smoke`.
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"        # add ",asr" for model inference deps
-pytest                          # end-to-end tests; needs network for the Hugging Face Hub
+pytest -m 'not network'          # offline protocol and orchestration tests
+pytest -m network               # corpus integration tests; downloads from Hugging Face
 ```
 
 Set `WERCAL_DATA_DIR` to put data somewhere other than `./data` (for example scratch storage on Delta).
@@ -90,10 +97,14 @@ src/wercal/
   normalize.py      shared text normalizer (Whisper's English normalizer)
   score.py          error counting into the response matrix
   paths.py          where every artifact lives
-  asr/              one runner per toolkit (HF, ESPnet, NeMo)
-  irt/              baselines, 1D IRT, MIRT
-  eval/             leave-one-model-out harness
+  asr/              Transformers/NeMo adapters and checkpoint caching
+  irt/              binomial + Poisson 1D IRT and exploratory 2D MIRT
+  eval/             raw/ratio baselines and leave-one-model-out harness
+  experiment.py     config-driven stage CLI
+  smoke.py          offline synthetic scoring-to-prediction run
 tests/              end-to-end tests
+configs/            pilot dev, expanded dev, final-test template
+delta/              environment setup and dependent Slurm jobs
 data/               manifests, hypotheses, response matrices (git-ignored)
 ```
 

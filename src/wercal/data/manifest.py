@@ -9,12 +9,18 @@ from wercal.paths import manifest_path
 
 
 def build_manifest(corpus, split, n, seed=0, min_words=1, max_rows=None):
+    if n <= 0 or (max_rows is not None and max_rows <= 0):
+        raise ValueError("n and max_rows must be positive")
     id_col, rows=CORPORA[corpus][2], []
     for ex in islice(stream_split(corpus, split), max_rows):
         ref=normalize(ex["text"])
         if "ignore_time_segment_in_scoring" not in ex["text"] and len(ref.split()) >= min_words:
             rows.append({"dataset": corpus, "split": split, "utt_id": str(ex[id_col]), "ref_raw": ex["text"], "ref": ref, "n_ref": len(ref.split())})
+    if not rows:
+        raise ValueError(f"{corpus}/{split}: no scorable utterances found")
     pool=pd.DataFrame(rows).sort_values("utt_id", ignore_index=True)
+    if pool.utt_id.duplicated().any():
+        raise ValueError(f"{corpus}/{split}: duplicate utterance ids in source data")
     return pool.sample(n=min(n, len(pool)), random_state=seed).sort_values("utt_id", ignore_index=True)
 
 

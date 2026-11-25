@@ -16,11 +16,22 @@ def count_errors(ref, hyp):
 
 
 def load_hyps(path):
-    with open(path) as f:
-        return {r["utt_id"]: r["hyp"] for r in map(json.loads, f)}
+    hyps={}
+    with open(path, encoding="utf-8") as f:
+        for r in map(json.loads, filter(str.strip, f)):
+            if not isinstance(r["utt_id"], str) or not isinstance(r["hyp"], str):
+                raise ValueError(f"{path}: utt_id and hyp must be strings")
+            if r["utt_id"] in hyps:
+                raise ValueError(f"{path}: duplicate hypothesis for {r['utt_id']}")
+            hyps[r["utt_id"]]=r["hyp"]
+    return hyps
 
 
 def score_model(manifest, hyps, model):
+    if manifest.empty or manifest.utt_id.duplicated().any():
+        raise ValueError("manifest must be nonempty with unique utterance ids")
+    if set(hyps) - set(manifest.utt_id):
+        raise ValueError(f"{model}: hypotheses contain utterances outside the manifest")
     missing=set(manifest.utt_id) - set(hyps)
     if missing:
         raise ValueError(f"{model}: {len(missing)} utterances have no hypothesis")
@@ -32,6 +43,8 @@ def score_model(manifest, hyps, model):
 
 
 def corpus_wer(df):
+    if df.empty or (df.n_ref <= 0).any():
+        raise ValueError("WER requires nonempty responses with positive reference counts")
     return df[["sub", "del", "ins"]].values.sum() / df.n_ref.sum()
 
 

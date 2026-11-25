@@ -1,5 +1,7 @@
 import pytest
 
+pytestmark = pytest.mark.network
+
 from wercal.data.manifest import build_manifest
 from wercal.score import corpus_wer, score_model
 

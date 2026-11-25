@@ -9,10 +9,14 @@ dependencies = [
     "pandas",
     "pyarrow",
     "whisper-normalizer",
+    "numpy",
+    "scipy",
+    "soundfile>=0.12",
 ]
 
 [project.optional-dependencies]
-asr = ["torch", "torchaudio", "transformers"]
+asr = ["torch", "torchaudio", "transformers>=4.46,<5", "sentencepiece"]
+nemo = ["nemo_toolkit[asr]>=2.2,<3", "torch", "torchaudio"]
 dev = ["pytest"]
 
 [build-system]
@@ -24,3 +28,4 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["network: integration tests that download corpus rows from Hugging Face"]

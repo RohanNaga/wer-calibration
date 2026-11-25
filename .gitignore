@@ -1,6 +1,12 @@
 __pycache__/
 *.pyc
 .venv/
+.venv-*/
+delta/logs/
+delta/environment-*.txt
+delta/config.sh
+*.tar.gz
+*.tar.gz.sha256
 .env
 .DS_Store
 .ipynb_checkpoints/

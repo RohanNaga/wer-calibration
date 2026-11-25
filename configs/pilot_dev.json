@@ -1,0 +1,16 @@
+{
+  "name": "pilot_dev",
+  "phase": "dev",
+  "seed": 0,
+  "regularization": 1.0,
+  "methods": ["raw", "ratio", "irt1d"],
+  "models": [
+    {"id": "openai/whisper-base.en", "family": "whisper", "backend": "transformers", "revision": "main"},
+    {"id": "facebook/wav2vec2-base-960h", "family": "wav2vec2", "backend": "transformers", "revision": "main"},
+    {"id": "nvidia/parakeet-tdt-0.6b-v2", "family": "parakeet", "backend": "nemo", "revision": "main"}
+  ],
+  "datasets": [
+    {"corpus": "librispeech", "split": "dev-clean", "n": 100, "seed": 0},
+    {"corpus": "tedlium2", "split": "dev", "n": 100, "seed": 0}
+  ]
+}
