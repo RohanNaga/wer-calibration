@@ -90,13 +90,60 @@ SHUTDOWN=1 bash aws/run.sh run configs/expanded_dev.json   # P2, stops the insta
 for r in 0.3 3; do .venv-hf/bin/python -m wercal.experiment --config configs/expanded_dev.json evaluate --regularization $r; done
 ```
 
-## Decisions to freeze in P3 (fill in before P4)
+## P1 and P2 run record (2026-11-25)
 
-- Methods reported:
-- IRT regularization:
-- Report 2D IRT as a main result or as exploratory:
-- Model list (drop any checkpoint that failed or produced degenerate output, and say why):
-- Utterance filters (keep `min_words=1` unless dev shows a problem):
+- g5.2xlarge and g6.2xlarge had no capacity in us-east-1a, so both runs used g4dn.2xlarge
+  (T4 16 GB, fp16). P1 took 4 minutes. P2 took 1 h 39 min (16:35 to 18:14 UTC): 40/40 tasks with
+  500 hypotheses each, no skipped folds.
+- Results (no audio) are copied to `data/aws/wercal-data/` (gitignored). The staged audio stays on
+  the instance volume.
+- Empty hypotheses: at most 64/500 per file, all from CTC models on short AMI segments. Not
+  degenerate output.
+
+P2 dev WER (%):
+
+| Model | LS clean | LS other | TED | AMI IHM | AMI SDM |
+|---|---|---|---|---|---|
+| parakeet-tdt-0.6b-v2 | 1.8 | 2.7 | 3.2 | 10.2 | 23.5 |
+| whisper-large-v3-turbo | 2.0 | 3.4 | 4.0 | 16.2 | 30.2 |
+| parakeet-ctc-0.6b | 2.0 | 3.1 | 3.8 | 16.4 | 37.3 |
+| whisper-small.en | 2.8 | 5.8 | 4.6 | 20.2 | 54.1 |
+| whisper-base.en | 4.0 | 9.5 | 5.0 | 22.9 | 60.8 |
+| wav2vec2-large-960h-lv60-self | 1.9 | 3.2 | 7.7 | 30.6 | 54.5 |
+| hubert-large-ls960-ft | 2.1 | 3.7 | 9.4 | 32.6 | 53.9 |
+| wav2vec2-base-960h | 3.2 | 8.2 | 13.8 | 39.4 | 65.1 |
+
+Regularization sweep on dev (MAE in pp over 160 predictions; raw 21.85 and ratio 5.10 throughout).
+0.1 and 0.03 needed the L-BFGS iteration cap raised from 2,000 to 20,000:
+
+| Regularization | 0.03 | 0.1 | 0.3 | 1 | 3 |
+|---|---|---|---|---|---|
+| 1D IRT | 4.29 | 4.25 | 4.32 | 4.96 | 7.29 |
+| 2D IRT | 4.09 | 3.78 | 3.77 | 4.18 | 5.25 |
+
+Family ablations at regularization 0.3 (MAE in pp; `evaluation_ablations_reg0.3/`):
+
+| References | Ratio | 1D IRT | 2D IRT |
+|---|---|---|---|
+| all | 5.10 | 4.32 | 3.77 |
+| drop HuBERT | 5.14 | 4.50 | 4.09 |
+| drop Parakeet | 5.20 | 4.34 | 4.10 |
+| drop wav2vec2 | 5.28 | 4.92 | 4.65 |
+| drop Whisper | 5.66 | 4.33 | 4.75 |
+
+These dev numbers are slightly optimistic, because regularization was chosen on the same folds.
+P4 is the unbiased comparison.
+
+## Decisions frozen in P3 (2026-11-26)
+
+- Methods reported: raw, ratio, 1D IRT, 2D IRT.
+- IRT regularization: **0.3**, set in `configs/final_test.json`. It ties 0.1 on mean error, has
+  the lower 90th-percentile error (10.08 vs 10.46 pp for 2D), and converges within the original
+  iteration cap. P4 `analyze` also uses 0.3; the P2 `analysis/` outputs used 1.0.
+- 2D IRT: proposed as a main result, because it was best on dev overall and in 4 of 5 reference
+  pools. Team to confirm. Its axes stay descriptive (Q4).
+- Model list: all 8 checkpoints. None failed or produced degenerate output.
+- Utterance filters: `min_words=1`, unchanged.
 
 ## Reporting limits
 

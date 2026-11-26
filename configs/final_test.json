@@ -2,7 +2,7 @@
   "name": "final_test",
   "phase": "test",
   "seed": 0,
-  "regularization": 1.0,
+  "regularization": 0.3,
   "methods": [
     "raw",
     "ratio",
