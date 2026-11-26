@@ -120,11 +120,26 @@ def run_analysis(config):
     print(f"Analysis: {result}")
 
 
-def run_evaluation(config, ablate_families, regularization=None):
+def cap_insertions(rows):
+    """Post hoc sensitivity check: limit each utterance's insertions to its reference length.
+
+    Whisper repetition loops can insert hundreds of words into a short segment. Capping bounds
+    any one utterance's contribution at 2 x n_ref errors. Returns (rows, capped rows per model).
+    """
+    capped = rows["ins"] > rows.n_ref
+    counts = {model: int(n) for model, n in capped.groupby(rows.model).sum().items() if n}
+    return rows.assign(ins=rows["ins"].where(~capped, rows.n_ref)), counts
+
+
+def run_evaluation(config, ablate_families, regularization=None, capped=False):
     from wercal.eval.cross_dataset import evaluate
     rows, hashes = load_responses(config)
-    # Evaluation-only override: tune IRT regularization on dev without re-running inference.
-    suffix = "" if regularization is None else f"_reg{regularization:g}"
+    capped_rows = None
+    if capped:
+        rows, capped_rows = cap_insertions(rows)
+    # Evaluation-only overrides: tune IRT regularization on dev without re-running inference,
+    # and the capped-insertion sensitivity check. Each writes its own report directory.
+    suffix = ("" if regularization is None else f"_reg{regularization:g}") + ("_capins" if capped else "")
     if regularization is not None:
         config = replace(config, regularization=regularization)
     wer, predictions, skipped = evaluate(
@@ -150,6 +165,7 @@ def run_evaluation(config, ablate_families, regularization=None):
         "experiment_sha256": config.identity, "config": asdict(config), "responses": hashes,
         "created_utc": datetime.now(timezone.utc).isoformat(), "python": platform.python_version(),
         "git_commit": commit, "git_dirty": dirty,
+        "insertions_capped_at_n_ref": capped, "capped_rows_by_model": capped_rows,
     })
     print(summary.to_string(index=False))
     print(f"Results: {result}")
@@ -171,6 +187,8 @@ def main(argv=None):
     evaluation.add_argument("--ablate-families", action="store_true")
     evaluation.add_argument("--regularization", type=float,
                             help="override IRT L2 strength; writes evaluation*_reg<value>/")
+    evaluation.add_argument("--cap-insertions", action="store_true",
+                            help="sensitivity check: cap each utterance's insertions at n_ref; writes evaluation*_capins/")
     sub.add_parser("analyze", help="score consistency and latent-dimension summaries over all models")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -197,7 +215,7 @@ def main(argv=None):
     else:
         if args.regularization is not None and not (args.regularization > 0 and math.isfinite(args.regularization)):
             parser.error("--regularization must be positive and finite")
-        run_evaluation(config, args.ablate_families, args.regularization)
+        run_evaluation(config, args.ablate_families, args.regularization, args.cap_insertions)
 
 
 if __name__ == "__main__":

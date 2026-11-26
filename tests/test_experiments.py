@@ -217,6 +217,16 @@ def test_checkpoint_downloads_keep_resolved_revision_on_retry(tmp_path, monkeypa
     assert downloads == ["fixed-commit"] * 6
 
 
+def test_cap_insertions_limits_runaway_utterances_only():
+    from wercal.experiment import cap_insertions
+    rows = pd.DataFrame({"model": ["a", "a", "b"], "n_ref": [4, 4, 2], "sub": [1, 0, 0],
+                         "del": [0, 1, 0], "ins": [440, 3, 2]})
+    capped, counts = cap_insertions(rows)
+    assert capped["ins"].tolist() == [4, 3, 2]
+    assert counts == {"a": 1}
+    assert rows["ins"].tolist() == [440, 3, 2]  # input is not modified
+
+
 def test_complete_local_orchestration_with_fake_asr(tmp_path, monkeypatch):
     from wercal.experiment import initialize, prepare, run_evaluation, run_task
     monkeypatch.setattr(paths, "DATA_DIR", tmp_path)
@@ -260,6 +270,10 @@ def test_complete_local_orchestration_with_fake_asr(tmp_path, monkeypatch):
     override = read_json(paths.DATA_DIR / "evaluation_reg3/provenance.json")
     assert override["config"]["regularization"] == 3.0
     assert read_json(paths.DATA_DIR / "evaluation/provenance.json")["config"]["regularization"] == 1.0
+    run_evaluation(config, ablate_families=False, capped=True)
+    capped = read_json(paths.DATA_DIR / "evaluation_capins/provenance.json")
+    assert capped["insertions_capped_at_n_ref"] is True and capped["capped_rows_by_model"] == {}
+    assert read_json(paths.DATA_DIR / "evaluation/provenance.json")["insertions_capped_at_n_ref"] is False
     from wercal.experiment import run_analysis
     run_analysis(config)
     assert (paths.DATA_DIR / "analysis/score_consistency.csv").exists()

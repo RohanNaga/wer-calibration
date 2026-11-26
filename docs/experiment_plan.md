@@ -145,6 +145,67 @@ P4 is the unbiased comparison.
 - Model list: all 8 checkpoints. None failed or produced degenerate output.
 - Utterance filters: `min_words=1`, unchanged.
 
+## P4 final test record (2026-11-26)
+
+- Ran on g4dn.2xlarge with the frozen settings: 1 h 14 min (16:26 to 17:40 UTC), 40/40 tasks with
+  500 hypotheses each, no skipped folds. Results are in
+  `data/aws/wercal-data/final_test-7324cc37d408/` (gitignored).
+
+P4 test WER (%):
+
+| Model | LS clean | LS other | TED | AMI IHM | AMI SDM |
+|---|---|---|---|---|---|
+| parakeet-tdt-0.6b-v2 | 2.0 | 3.2 | 3.6 | 10.4 | 27.6 |
+| parakeet-ctc-0.6b | 2.2 | 3.7 | 4.1 | 15.8 | 40.7 |
+| whisper-large-v3-turbo | 2.2 | 3.9 | 4.0 | 17.0 | 47.1 |
+| whisper-base.en | 4.1 | 11.9 | 5.1 | 20.2 | 74.5 |
+| whisper-small.en | 3.0 | 6.7 | 5.8 | 27.1 | 58.0 |
+| wav2vec2-large-960h-lv60-self | 2.0 | 3.6 | 7.6 | 31.5 | 58.6 |
+| hubert-large-ls960-ft | 2.1 | 4.0 | 8.7 | 34.8 | 60.8 |
+| wav2vec2-base-960h | 3.5 | 8.2 | 12.7 | 41.0 | 71.9 |
+
+Main result (MAE in pp over 160 predictions, regularization 0.3):
+
+| Method | Dev | Test | Test median | Test p90 |
+|---|---|---|---|---|
+| raw | 21.85 | 24.92 | 24.01 | 56.64 |
+| ratio | 5.10 | 5.59 | 2.06 | 16.09 |
+| 1D IRT | 4.32 | 4.97 | 2.28 | 14.45 |
+| 2D IRT | 3.77 | 4.70 | 2.22 | 12.31 |
+
+Test family ablations (MAE in pp): ratio 5.59 to 5.98, 1D IRT 4.97 to 5.95, 2D IRT 4.70 to 5.56.
+2D IRT is best in every pool. Ratio beats 1D IRT only when wav2vec2 is dropped (5.78 vs 5.95).
+
+### Whisper repetition loops and the capped-insertion check (post hoc)
+
+Under greedy decoding, Whisper sometimes loops on short noisy AMI segments. For example,
+whisper-large-v3-turbo output "core" 444 times for the 4-word segment
+`AMI_EN2002c_sdm_MEE073_0147353_0147533`. That one segment adds about 12.7 pp to its SDM test
+WER, and it explains whisper-small.en scoring worse than whisper-base.en on AMI IHM test.
+Utterances with insertions above `2 * n_ref + 5`:
+
+| | whisper-small.en | whisper-base.en | whisper-large-v3-turbo | Other models |
+|---|---|---|---|---|
+| Dev | 12 | 7 | 0 | 0 to 1 |
+| Test | 21 | 16 | 6 | 2 to 6 |
+
+The frozen results above are the main numbers. As a labelled sensitivity check,
+`evaluate --cap-insertions` limits each utterance's insertions to its reference length, so one
+utterance contributes at most 2 x `n_ref` errors. It writes `evaluation*_capins/`, and the
+provenance records the capped rows per model: 18 to 57 per model, mostly 1-word segments with 2
+insertions. With the cap, AMI test WER becomes 16.2 / 32.5 for whisper-large-v3-turbo and
+17.0 / 36.9 for whisper-small.en (IHM / SDM).
+
+| Method | Dev capped | Test capped | Test capped median | Test capped p90 |
+|---|---|---|---|---|
+| raw | 19.22 | 20.72 | 15.98 | 49.30 |
+| ratio | 4.79 | 5.03 | 2.11 | 12.85 |
+| 1D IRT | 4.08 | 4.56 | 2.47 | 10.59 |
+| 2D IRT | 2.86 | 3.20 | 1.61 | 8.83 |
+
+The ranking is unchanged, and 2D IRT's margin over ratio grows from 0.9 to 1.8 pp. The cap was
+chosen after seeing test results, so it is a robustness check, not a replacement result.
+
 ## Reporting limits
 
 - Folds share models and domains, so they are not independent. Report MAE with per-fold
