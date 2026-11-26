@@ -17,7 +17,7 @@ from scipy.special import expit
 
 def _solve(function, initial):
     result = minimize(function, initial, jac=True, method="L-BFGS-B",
-                      options={"maxiter": 2000, "ftol": 1e-10, "gtol": 1e-5, "maxls": 50})
+                      options={"maxiter": 20000, "ftol": 1e-10, "gtol": 1e-5, "maxls": 50})
     if not result.success or not np.isfinite(result.fun):
         raise RuntimeError(f"IRT optimization failed: {result.message}")
     return result.x
