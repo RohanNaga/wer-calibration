@@ -109,8 +109,8 @@ class CountIRT:
         self.eta, self.gamma = insertion_fit[:m], insertion_fit[m:]
         return self
 
-    def predict(self, source: pd.DataFrame, target_items: pd.DataFrame) -> tuple[float, list[float]]:
-        """Estimate held-out abilities from source counts; target has item ids and n_ref only."""
+    def ability(self, source: pd.DataFrame) -> np.ndarray:
+        """Estimate a held-out model's [theta..., eta] from its source counts."""
         index = np.array([self.items[key] for key in item_keys(source)])
         n = source.n_ref.to_numpy(dtype=float)
         correct = n - source["sub"].to_numpy() - source["del"].to_numpy()
@@ -118,7 +118,7 @@ class CountIRT:
         a, b, g = self.loadings[index], self.difficulty[index], self.gamma[index]
         penalty = self.regularization
 
-        def ability(x):
+        def objective(x):
             theta, eta = x[:-1], x[-1]
             z = a @ theta - b
             insertion_z = g - eta
@@ -132,10 +132,19 @@ class CountIRT:
             gradient = np.r_[a.T @ (n * expit(z) - correct), -(derivative - inserts).sum()]
             return loss, gradient + penalty * x
 
-        fitted = _solve(ability, np.zeros(self.dimensions + 1))
-        target_index = np.array([self.items[key] for key in item_keys(target_items)])
+        return _solve(objective, np.zeros(self.dimensions + 1))
+
+    def expected_rates(self, target_items: pd.DataFrame, ability) -> tuple[np.ndarray, np.ndarray]:
+        """Per-utterance expected (sub+del, ins) rates for an ability; uses item ids only."""
+        index = np.array([self.items[key] for key in item_keys(target_items)])
+        p_correct = expit(self.loadings[index] @ ability[:-1] - self.difficulty[index])
+        insertion_rate = np.exp(np.clip(self.gamma[index] - ability[-1], -100, 30))
+        return 1 - p_correct, insertion_rate
+
+    def predict(self, source: pd.DataFrame, target_items: pd.DataFrame) -> tuple[float, list[float]]:
+        """Predict target WER for a held-out model; target has item ids and n_ref only."""
+        fitted = self.ability(source)
         target_n = target_items.n_ref.to_numpy(dtype=float)
-        p_correct = expit(self.loadings[target_index] @ fitted[:-1] - self.difficulty[target_index])
-        insertion_rate = np.exp(np.clip(self.gamma[target_index] - fitted[-1], -100, 30))
-        prediction = float(np.sum(target_n * (1 - p_correct + insertion_rate)) / target_n.sum())
+        error_rate, insertion_rate = self.expected_rates(target_items, fitted)
+        prediction = float(np.sum(target_n * (error_rate + insertion_rate)) / target_n.sum())
         return prediction, fitted.tolist()

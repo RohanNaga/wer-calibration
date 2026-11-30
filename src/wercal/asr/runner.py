@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.metadata
 import json
 import logging
+import zlib
 from dataclasses import asdict
 from pathlib import Path
 
@@ -18,6 +19,14 @@ from wercal.paths import hyps_path, manifest_path
 from wercal.score import load_hyps
 
 LOG = logging.getLogger(__name__)
+
+# Post hoc Whisper-only decoding guards; see docs/experiment_plan.md. None is the frozen greedy decoding.
+_TEMPERATURES = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+GUARDS = {
+    "loopguard": {"temperature": _TEMPERATURES, "compression_ratio_threshold": 1.35},
+    "fallback": {"temperature": _TEMPERATURES, "compression_ratio_threshold": 1.35,
+                 "logprob_threshold": -1.0, "no_speech_threshold": 0.6},
+}
 
 
 class TransformersRunner:
@@ -35,7 +44,17 @@ class TransformersRunner:
         self.is_whisper = self.pipe.model.config.model_type == "whisper"
         self.resolved_revision = getattr(self.pipe.model.config, "_commit_hash", spec.revision)
 
-    def transcribe(self, paths: list[Path]) -> list[str]:
+    def transcribe_guarded(self, path: Path, guard: str, seed: int) -> str:
+        """One utterance with temperature fallback, seeded by itself so order does not matter."""
+        import torch
+
+        if not self.is_whisper:
+            raise ValueError("decoding guards apply only to Whisper")
+        torch.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+        return self.transcribe([path], {**GUARDS[guard], "temperature": tuple(GUARDS[guard]["temperature"])})[0]
+
+    def transcribe(self, paths: list[Path], extra_generate_kwargs=None) -> list[str]:
         import torch
 
         audio = []
@@ -50,6 +69,7 @@ class TransformersRunner:
             if getattr(self.pipe.model.generation_config, "is_multilingual", False):
                 options["generate_kwargs"]["language"] = "english"
                 options["generate_kwargs"]["task"] = "transcribe"
+            options["generate_kwargs"].update(extra_generate_kwargs or {})
         else:
             options = {"chunk_length_s": 20, "stride_length_s": 4}
         with torch.inference_mode():
@@ -80,15 +100,19 @@ def create_runner(spec: ModelSpec, device: str):
 
 
 def transcribe(spec: ModelSpec, corpus: str, split: str, *, device: str = "cpu", batch_size: int = 1,
-               seed: int = 0) -> Path:
+               seed: int = 0, guard: str | None = None) -> Path:
     if batch_size <= 0:
         raise ValueError("batch size must be positive")
+    if guard is not None and (guard not in GUARDS or spec.family != "whisper"):
+        raise ValueError(f"guard {guard!r} is unknown or not applicable to {spec.id}")
     require_audio(corpus, split)
     manifest = load_manifest(corpus, split)
-    output = hyps_path(spec.id, corpus, split)
+    output = hyps_path(spec.id, corpus, split, guard)
     meta_path = output.with_suffix(".meta.json")
     identity = {"schema": 1, "model": asdict(spec), "manifest_sha256": file_hash(manifest_path(corpus, split)),
                 "decoding": "greedy-v1", "seed": seed, "device": device, "batch_size": batch_size}
+    if guard is not None:
+        identity["decoding"] = {"guard": guard, "version": 1, "options": GUARDS[guard]}
     output.parent.mkdir(parents=True, exist_ok=True)
     # The lock also prevents two accidentally submitted Slurm tasks appending to the same cache.
     lock = output.with_suffix(".lock")
@@ -122,7 +146,11 @@ def transcribe(spec: ModelSpec, corpus: str, split: str, *, device: str = "cpu",
                                "versions": versions})
         for offset in range(0, len(pending), batch_size):
             ids = pending[offset:offset + batch_size]
-            texts = runner.transcribe([audio_path(corpus, split, uid) for uid in ids])
+            if guard is None:
+                texts = runner.transcribe([audio_path(corpus, split, uid) for uid in ids])
+            else:
+                texts = [runner.transcribe_guarded(audio_path(corpus, split, uid), guard,
+                                                   seed + zlib.crc32(uid.encode())) for uid in ids]
             if len(texts) != len(ids) or any(not isinstance(text, str) for text in texts):
                 raise ValueError("ASR backend returned an invalid batch")
             # Atomically replace the cache after each batch: a killed job cannot leave partial JSON.

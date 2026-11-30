@@ -6,6 +6,9 @@
 #   bash aws/run.sh run CONFIG [--allow-test]
 #                                          background: cache-models -> prepare -> every task on GPU
 #                                          -> evaluate -> evaluate --ablate-families -> analyze
+#   bash aws/run.sh guard CONFIG NAME [args]
+#                                          background: post hoc Whisper decoding with one loop guard
+#                                          (no model download or prepare; reuses the staged audio)
 #   bash aws/run.sh status                 running pipeline, GPU use, hypothesis counts, last log lines
 #   bash aws/run.sh log                    follow the newest pipeline log
 #
@@ -80,18 +83,34 @@ case "$cmd" in
     run)
         config=${1:?usage: bash aws/run.sh run CONFIG [--allow-test]}; shift
         [ -f "$config" ] || { echo "no such config: $config" >&2; exit 2; }
-        if pgrep -f "[a]ws/run.sh __pipeline" >/dev/null; then echo "a pipeline is already running" >&2; exit 2; fi
+        if pgrep -f "[a]ws/run.sh __" >/dev/null; then echo "a pipeline is already running" >&2; exit 2; fi
         log="aws/logs/$(basename "$config" .json)_$(date +%Y%m%d-%H%M%S).out"
         nohup bash aws/run.sh __pipeline "$config" "$@" >"$log" 2>&1 </dev/null &
         echo "started pid $! -> $log"
+        ;;
+    guard)
+        config=${1:?usage: bash aws/run.sh guard CONFIG NAME [--allow-test] [args]}; name=${2:?guard name}; shift 2
+        [ -f "$config" ] || { echo "no such config: $config" >&2; exit 2; }
+        if pgrep -f "[a]ws/run.sh __" >/dev/null; then echo "a pipeline is already running" >&2; exit 2; fi
+        allow=(); [ "${1:-}" = --allow-test ] && { allow=(--allow-test); shift; }
+        log="aws/logs/guard_$(basename "$config" .json)_${name}_$(date +%Y%m%d-%H%M%S).out"
+        nohup bash aws/run.sh __guard "$config" "${allow[@]}" guard --name "$name" --device cuda:0 --batch-size "$BATCH" "$@" >"$log" 2>&1 </dev/null &
+        echo "started pid $! -> $log"
+        ;;
+    __guard)
+        config=$1; shift
+        if [ "${SHUTDOWN:-0}" = 1 ]; then trap 'echo "guard run ended: stopping the instance"; sudo shutdown -h +1' EXIT; fi
+        echo "start $(date -Is) config=$config"
+        HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 "$HF_PY" -m wercal.experiment --config "$config" "$@"
+        echo "done $(date -Is)"
         ;;
     __pipeline)
         pipeline "$@"
         ;;
     status)
-        pgrep -af "[a]ws/run.sh __pipeline" || echo "no pipeline running"
+        pgrep -af "[a]ws/run.sh __" || echo "no pipeline running"
         nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total --format=csv,noheader || true
-        find "$WERCAL_DATA_DIR" -path '*/hyps/*.jsonl' -printf '%p ' -exec sh -c 'wc -l < "$1"' _ {} \; 2>/dev/null | sed "s|$WERCAL_DATA_DIR/||" | sort
+        find "$WERCAL_DATA_DIR" -path '*/hyps*/*.jsonl' -printf '%p ' -exec sh -c 'wc -l < "$1"' _ {} \; 2>/dev/null | sed "s|$WERCAL_DATA_DIR/||" | sort
         latest=$(ls -t aws/logs/*.out 2>/dev/null | head -1)
         [ -n "$latest" ] && { echo "--- $latest"; grep -E '^(==|start|done|Results|Analysis)|Error|error|Traceback' "$latest" | tail -15; tail -3 "$latest"; }
         ;;
