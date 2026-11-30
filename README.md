@@ -4,6 +4,9 @@ Course project for 11-751 / 18-781 (Speech Recognition and Understanding), CMU.
 
 Team: Peiyi Wang, Furi Xiang, Arav Tewari, Rohan Nagabhirava. Mentor: Masao Someki.
 
+**Reviewing this branch? Start with [HANDOFF.md](HANDOFF.md)**: results, how to reproduce them on a CPU, known issues
+and open questions for the team.
+
 ## Goal
 
 Raw WER depends on dataset difficulty, so 20% on AMI and 5% on LibriSpeech are not directly comparable.
@@ -33,7 +36,8 @@ Each split is subsampled with a fixed seed. No ASR model is trained; all models 
 
 For the packaged Delta workflow, start with [DELTA_QUICKSTART.md](DELTA_QUICKSTART.md).
 
-The runnable experiment setup is documented in [docs/experiments.md](docs/experiments.md).
+The stages and their record are in [docs/experiment_plan.md](docs/experiment_plan.md), and the local and Delta setup is
+in [docs/experiments.md](docs/experiments.md).
 Start with `python -m wercal.experiment --config configs/pilot_dev.json plan`.
 For a complete offline scoring-to-calibration check, run `python -m wercal.smoke`.
 
@@ -97,14 +101,17 @@ src/wercal/
   normalize.py      shared text normalizer (Whisper's English normalizer)
   score.py          error counting into the response matrix
   paths.py          where every artifact lives
-  asr/              Transformers/NeMo adapters and checkpoint caching
-  irt/              binomial + Poisson 1D IRT and exploratory 2D MIRT
-  eval/             raw/ratio baselines and leave-one-model-out harness
+  asr/              Transformers/NeMo adapters, checkpoint caching, Whisper loop guards
+  irt/              counts (frozen 1D and 2D IRT), offset, discrimination, insertions
+  eval/             cross_dataset (frozen harness), cross_corpus, extras, loops, discrimination, analysis
   experiment.py     config-driven stage CLI
   smoke.py          offline synthetic scoring-to-prediction run
 tests/              end-to-end tests
 configs/            pilot dev, expanded dev, final-test template
-delta/              environment setup and dependent Slurm jobs
+aws/                single-instance launcher (used for every result)
+delta/              environment setup and dependent Slurm jobs (not used for results)
+scripts/            reproduce.py, export_results.py and separately written checks
+results/            error counts and result tables, no transcripts
 data/               manifests, hypotheses, response matrices (git-ignored)
 ```
 
@@ -113,9 +120,10 @@ data/               manifests, hypotheses, response matrices (git-ignored)
 | Area | Owner |
 |---|---|
 | Data loading, subsampling, text normalization, scoring | Rohan |
-| ASR inference runners | TBD |
-| IRT models | TBD |
-| Baselines and evaluation harness | TBD |
+| ASR inference runners, IRT models, baselines and evaluation harness on this branch | Furi |
+
+The code for the 5-recognizer experiment in the team report is not in this repository, so this table does not credit
+it. See [HANDOFF.md](HANDOFF.md).
 
 ## First milestone
 

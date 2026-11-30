@@ -1,5 +1,8 @@
 # Delta experiment bundle
 
+> **Status (2026-11-30):** kept for reference. No results came from Delta; every run used AWS (`aws/run.sh`).
+> Start with [HANDOFF.md](HANDOFF.md).
+
 This bundle includes the local, unpushed implementation. It contains source, experiment
 configs, tests, and Delta scripts. It excludes virtual environments, data, Git history,
 personal Delta settings, and credentials. No jobs have been submitted by packaging it.

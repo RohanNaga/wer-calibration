@@ -1,5 +1,8 @@
 # Running the experiments
 
+> **Status (2026-11-30):** kept for reference. No results came from Delta; every run used AWS (`aws/run.sh`).
+> Start with [HANDOFF.md](../HANDOFF.md).
+
 For the portable archive and single-command Delta launcher, see
 [DELTA_QUICKSTART.md](../DELTA_QUICKSTART.md). Use `bash delta/run.sh setup`,
 `bash delta/run.sh submit --dry-run`, `bash delta/run.sh submit`, and
