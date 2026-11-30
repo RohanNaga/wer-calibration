@@ -1,0 +1,94 @@
+{
+  "datasets": [
+    {
+      "corpus": "librispeech",
+      "n": 500,
+      "seed": 0,
+      "split": "test-clean"
+    },
+    {
+      "corpus": "librispeech",
+      "n": 500,
+      "seed": 0,
+      "split": "test-other"
+    },
+    {
+      "corpus": "tedlium2",
+      "n": 500,
+      "seed": 0,
+      "split": "test"
+    },
+    {
+      "corpus": "ami_ihm",
+      "n": 500,
+      "seed": 0,
+      "split": "test"
+    },
+    {
+      "corpus": "ami_sdm",
+      "n": 500,
+      "seed": 0,
+      "split": "test"
+    }
+  ],
+  "methods": [
+    "raw",
+    "ratio",
+    "irt1d",
+    "irt2d"
+  ],
+  "models": [
+    {
+      "backend": "transformers",
+      "family": "whisper",
+      "id": "openai/whisper-base.en",
+      "revision": "main"
+    },
+    {
+      "backend": "transformers",
+      "family": "whisper",
+      "id": "openai/whisper-small.en",
+      "revision": "main"
+    },
+    {
+      "backend": "transformers",
+      "family": "whisper",
+      "id": "openai/whisper-large-v3-turbo",
+      "revision": "main"
+    },
+    {
+      "backend": "transformers",
+      "family": "wav2vec2",
+      "id": "facebook/wav2vec2-base-960h",
+      "revision": "main"
+    },
+    {
+      "backend": "transformers",
+      "family": "wav2vec2",
+      "id": "facebook/wav2vec2-large-960h-lv60-self",
+      "revision": "main"
+    },
+    {
+      "backend": "transformers",
+      "family": "hubert",
+      "id": "facebook/hubert-large-ls960-ft",
+      "revision": "main"
+    },
+    {
+      "backend": "nemo",
+      "family": "parakeet",
+      "id": "nvidia/parakeet-tdt-0.6b-v2",
+      "revision": "main"
+    },
+    {
+      "backend": "nemo",
+      "family": "parakeet",
+      "id": "nvidia/parakeet-ctc-0.6b",
+      "revision": "main"
+    }
+  ],
+  "name": "final_test",
+  "phase": "test",
+  "regularization": 0.3,
+  "seed": 0
+}

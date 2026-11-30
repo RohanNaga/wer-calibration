@@ -1,0 +1,11 @@
+dimensions,axis,proxy,spearman,n_models
+1,theta1,other_vs_clean,-0.7380952380952381,8
+1,theta1,sdm_vs_ihm,0.6190476190476191,8
+1,insertion_eta,other_vs_clean,-0.9047619047619048,8
+1,insertion_eta,sdm_vs_ihm,-0.14285714285714285,8
+2,theta1,other_vs_clean,-0.7380952380952381,8
+2,theta1,sdm_vs_ihm,0.6190476190476191,8
+2,theta2,other_vs_clean,0.26190476190476186,8
+2,theta2,sdm_vs_ihm,-0.5952380952380952,8
+2,insertion_eta,other_vs_clean,-0.9047619047619048,8
+2,insertion_eta,sdm_vs_ihm,-0.14285714285714285,8

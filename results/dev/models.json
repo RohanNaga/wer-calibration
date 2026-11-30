@@ -1,0 +1,74 @@
+{
+  "facebook/hubert-large-ls960-ft": {
+    "requested": {
+      "backend": "transformers",
+      "family": "hubert",
+      "id": "facebook/hubert-large-ls960-ft",
+      "revision": "main"
+    },
+    "resolved_revision": "ece5fabbf034c1073acae96d5401b25be96709d8"
+  },
+  "facebook/wav2vec2-base-960h": {
+    "requested": {
+      "backend": "transformers",
+      "family": "wav2vec2",
+      "id": "facebook/wav2vec2-base-960h",
+      "revision": "main"
+    },
+    "resolved_revision": "22aad52d435eb6dbaf354bdad9b0da84ce7d6156"
+  },
+  "facebook/wav2vec2-large-960h-lv60-self": {
+    "requested": {
+      "backend": "transformers",
+      "family": "wav2vec2",
+      "id": "facebook/wav2vec2-large-960h-lv60-self",
+      "revision": "main"
+    },
+    "resolved_revision": "54074b1c16f4de6a5ad59affb4caa8f2ea03a119"
+  },
+  "nvidia/parakeet-ctc-0.6b": {
+    "requested": {
+      "backend": "nemo",
+      "family": "parakeet",
+      "id": "nvidia/parakeet-ctc-0.6b",
+      "revision": "main"
+    },
+    "resolved_revision": "ad09ba1cc62743fbc9814de5d2016fca9096485a"
+  },
+  "nvidia/parakeet-tdt-0.6b-v2": {
+    "requested": {
+      "backend": "nemo",
+      "family": "parakeet",
+      "id": "nvidia/parakeet-tdt-0.6b-v2",
+      "revision": "main"
+    },
+    "resolved_revision": "c00e38779b028d48624b08ab3d9909952db43901"
+  },
+  "openai/whisper-base.en": {
+    "requested": {
+      "backend": "transformers",
+      "family": "whisper",
+      "id": "openai/whisper-base.en",
+      "revision": "main"
+    },
+    "resolved_revision": "911407f4214e0e1d82085af863093ec0b66f9cd6"
+  },
+  "openai/whisper-large-v3-turbo": {
+    "requested": {
+      "backend": "transformers",
+      "family": "whisper",
+      "id": "openai/whisper-large-v3-turbo",
+      "revision": "main"
+    },
+    "resolved_revision": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
+  },
+  "openai/whisper-small.en": {
+    "requested": {
+      "backend": "transformers",
+      "family": "whisper",
+      "id": "openai/whisper-small.en",
+      "revision": "main"
+    },
+    "resolved_revision": "e8727524f962ee844a7319d92be39ac1bd25655a"
+  }
+}

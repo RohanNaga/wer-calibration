@@ -3,3 +3,6 @@
 *.py text eol=lf
 *.json text eol=lf
 *.md text eol=lf
+*.parquet binary
+*.gz binary
+results/**/*.csv text eol=lf

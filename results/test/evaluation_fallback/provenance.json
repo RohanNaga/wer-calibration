@@ -1,0 +1,146 @@
+{
+  "capped_rows_by_model": null,
+  "config": {
+    "datasets": [
+      {
+        "corpus": "librispeech",
+        "n": 500,
+        "seed": 0,
+        "split": "test-clean"
+      },
+      {
+        "corpus": "librispeech",
+        "n": 500,
+        "seed": 0,
+        "split": "test-other"
+      },
+      {
+        "corpus": "tedlium2",
+        "n": 500,
+        "seed": 0,
+        "split": "test"
+      },
+      {
+        "corpus": "ami_ihm",
+        "n": 500,
+        "seed": 0,
+        "split": "test"
+      },
+      {
+        "corpus": "ami_sdm",
+        "n": 500,
+        "seed": 0,
+        "split": "test"
+      }
+    ],
+    "methods": [
+      "raw",
+      "ratio",
+      "irt1d",
+      "irt2d"
+    ],
+    "models": [
+      {
+        "backend": "transformers",
+        "family": "whisper",
+        "id": "openai/whisper-base.en",
+        "revision": "main"
+      },
+      {
+        "backend": "transformers",
+        "family": "whisper",
+        "id": "openai/whisper-small.en",
+        "revision": "main"
+      },
+      {
+        "backend": "transformers",
+        "family": "whisper",
+        "id": "openai/whisper-large-v3-turbo",
+        "revision": "main"
+      },
+      {
+        "backend": "transformers",
+        "family": "wav2vec2",
+        "id": "facebook/wav2vec2-base-960h",
+        "revision": "main"
+      },
+      {
+        "backend": "transformers",
+        "family": "wav2vec2",
+        "id": "facebook/wav2vec2-large-960h-lv60-self",
+        "revision": "main"
+      },
+      {
+        "backend": "transformers",
+        "family": "hubert",
+        "id": "facebook/hubert-large-ls960-ft",
+        "revision": "main"
+      },
+      {
+        "backend": "nemo",
+        "family": "parakeet",
+        "id": "nvidia/parakeet-tdt-0.6b-v2",
+        "revision": "main"
+      },
+      {
+        "backend": "nemo",
+        "family": "parakeet",
+        "id": "nvidia/parakeet-ctc-0.6b",
+        "revision": "main"
+      }
+    ],
+    "name": "final_test",
+    "phase": "test",
+    "regularization": 0.3,
+    "seed": 0
+  },
+  "created_utc": "2026-11-29T23:11:56.167856+00:00",
+  "experiment_sha256": "7324cc37d408b3e2a00285be7682234480ded40bc81cf5b3199586ed05a75ce7",
+  "git_commit": "f76023ab88b4688515f179c5f0fabf14a0555adf",
+  "git_dirty": true,
+  "insertions_capped_at_n_ref": false,
+  "python": "3.14.6",
+  "responses": {
+    "responses\\ami_ihm_test\\facebook__hubert-large-ls960-ft.parquet": "135e990408a3f7c34e6a1681a144859b276a7a8f0ff4eb829ecbe95d5ab56641",
+    "responses\\ami_ihm_test\\facebook__wav2vec2-base-960h.parquet": "3aaadf56c6061c64285e5a4d850eaf53b47fcde05c3cfad7bdf768676f7e61da",
+    "responses\\ami_ihm_test\\facebook__wav2vec2-large-960h-lv60-self.parquet": "3ba5c810460e261336db5dea2f1963572833403bf43d9f478c325f3193a94502",
+    "responses\\ami_ihm_test\\nvidia__parakeet-ctc-0.6b.parquet": "3b077b81d56cdf6d425ecf58b1b8f0765a1b29dd1e8010c62d7868c43b7a855b",
+    "responses\\ami_ihm_test\\nvidia__parakeet-tdt-0.6b-v2.parquet": "6238955dc21fa14fbf76063add96ad6c47be669510b93e8eba15c236810a439e",
+    "responses\\ami_sdm_test\\facebook__hubert-large-ls960-ft.parquet": "3bbecddfca19ec539417a5fd83141ba8daa092a00c5ada11f892d74a9146ce56",
+    "responses\\ami_sdm_test\\facebook__wav2vec2-base-960h.parquet": "f395a396f7074203448c7f59157f388fa8903e579289b07b2a5388d87fd978db",
+    "responses\\ami_sdm_test\\facebook__wav2vec2-large-960h-lv60-self.parquet": "0a1d887c6caab9c900bc6132a47b8cb8f2582246379d2832522cbdfa95a46eb7",
+    "responses\\ami_sdm_test\\nvidia__parakeet-ctc-0.6b.parquet": "ce830890fc0e3cad5fd298222c9bafae6269d71904afb4bb99b84a608b738ff0",
+    "responses\\ami_sdm_test\\nvidia__parakeet-tdt-0.6b-v2.parquet": "fe79c47b5cb1997341a531238a29bf4b749d8206a320dcd25355bc484811b1ee",
+    "responses\\librispeech_test-clean\\facebook__hubert-large-ls960-ft.parquet": "acff81128189718f640ea09b4de89ed36faddbbc8b04bdc397fe239de0d7cb44",
+    "responses\\librispeech_test-clean\\facebook__wav2vec2-base-960h.parquet": "de62cfb6bb24ff943261615f630c0f8c5493d61cd39a594b3a9d5f5311c827a1",
+    "responses\\librispeech_test-clean\\facebook__wav2vec2-large-960h-lv60-self.parquet": "58e82810f38a2b02a8ec58c159027a7ab955797ae235db9fe47d6467e01b897e",
+    "responses\\librispeech_test-clean\\nvidia__parakeet-ctc-0.6b.parquet": "3afef8c92d54123e70ada151bb22c30ecd9c749b077b80779d86ab5a02f5b9cf",
+    "responses\\librispeech_test-clean\\nvidia__parakeet-tdt-0.6b-v2.parquet": "698c5c9b734317130d2b29d84530e6cbfcee5e33e87f02d869d219c544937447",
+    "responses\\librispeech_test-other\\facebook__hubert-large-ls960-ft.parquet": "5efa9c7a550ee6a35e0c63953c27e013532d5628722bf9677b3ae4e53cc70db6",
+    "responses\\librispeech_test-other\\facebook__wav2vec2-base-960h.parquet": "e922e476cb3be01b9d9ddb22d132d15b6df0a30d6919c968100ad63c8d594d84",
+    "responses\\librispeech_test-other\\facebook__wav2vec2-large-960h-lv60-self.parquet": "afe768994a8859186ccb9b960cb47ecf98d5d4fee91cae942bbc5076472bea64",
+    "responses\\librispeech_test-other\\nvidia__parakeet-ctc-0.6b.parquet": "9d9a658b82957685f4a9e93c11bf52b40496ce8a07ecf18e686a404a249eaebc",
+    "responses\\librispeech_test-other\\nvidia__parakeet-tdt-0.6b-v2.parquet": "a340a9bae5b6ab48b6c1fdf723fd6d0ec15dcfa7c01b8317d538869ca0ba1887",
+    "responses\\tedlium2_test\\facebook__hubert-large-ls960-ft.parquet": "8d89711185f6e8c7f160efd2f1c5f9a2820b75238a101d1934a5e775b78c9da7",
+    "responses\\tedlium2_test\\facebook__wav2vec2-base-960h.parquet": "c4f6d7e173eb8536890997e216ef89a7fca90e6405da0a8b603e86bdf592a2c6",
+    "responses\\tedlium2_test\\facebook__wav2vec2-large-960h-lv60-self.parquet": "403c176044bc0a7bcd832d97fc0e31a897bebaeac6cc2dd2e9e6224f9f862c64",
+    "responses\\tedlium2_test\\nvidia__parakeet-ctc-0.6b.parquet": "dc4b3f4dee7778082f350835bf555a853bc90dc7902085cb9cff82a4f903ea65",
+    "responses\\tedlium2_test\\nvidia__parakeet-tdt-0.6b-v2.parquet": "9a8491c10c1075d1d4a4b427c7979f33e771abb9d39b90a24ad42aa1296254b7",
+    "responses_fallback\\ami_ihm_test\\openai__whisper-base.en.parquet": "3e4aca3b4c0c74daa1611ac336c695f89cc8d0a5493b30425411f5d0f5edad89",
+    "responses_fallback\\ami_ihm_test\\openai__whisper-large-v3-turbo.parquet": "ca68d96b970bbd1b3bdf36b795462f15c9f2a6e29fd095a3a489353b5dc27b6c",
+    "responses_fallback\\ami_ihm_test\\openai__whisper-small.en.parquet": "def4fa7568298e4da3c8aeb25ed4a1e3c989290974df21b4ac42e85b90ae2c19",
+    "responses_fallback\\ami_sdm_test\\openai__whisper-base.en.parquet": "942a1442eb9a20e972710bc72898bb81c780764b9fccef710abb31d05c2a29f1",
+    "responses_fallback\\ami_sdm_test\\openai__whisper-large-v3-turbo.parquet": "b6c568af3b7511d85613c4c1fe27ae40d8df8d3546dd882f4d9beebb24e7fa4c",
+    "responses_fallback\\ami_sdm_test\\openai__whisper-small.en.parquet": "7806f2f27e573e7c20670cf567ad44cad3d5cd1c1a706b94e190d510ee89cb6d",
+    "responses_fallback\\librispeech_test-clean\\openai__whisper-base.en.parquet": "af6f889c5a0d547b76b780540ee49a54667e869b649d541bd6ff9f900a3ead90",
+    "responses_fallback\\librispeech_test-clean\\openai__whisper-large-v3-turbo.parquet": "5f0a4f78b6e8ba8b720e68dd3092a2f7081d2bcce0e38a4ddbd197dd02ea7bce",
+    "responses_fallback\\librispeech_test-clean\\openai__whisper-small.en.parquet": "95fe736b87f923e0e4de61fa62dc0ebeb505928284894f19d1e3dd87bb6f7e83",
+    "responses_fallback\\librispeech_test-other\\openai__whisper-base.en.parquet": "acce43ee9de751d874ec0f7a57f9254dc5350d447776be1bedec36f45813842d",
+    "responses_fallback\\librispeech_test-other\\openai__whisper-large-v3-turbo.parquet": "ae02de9711cc36113cc5124c195320f353a45939352b11c4e85477aeea7dad33",
+    "responses_fallback\\librispeech_test-other\\openai__whisper-small.en.parquet": "f03948a265b23b0d411f89be5e0452dfcb03b73bb2fa2f05e75e7ae58ad3f59c",
+    "responses_fallback\\tedlium2_test\\openai__whisper-base.en.parquet": "79fde6ff71f4d435354d242730339745ff7920de1ac806b420977e09fe0f75c6",
+    "responses_fallback\\tedlium2_test\\openai__whisper-large-v3-turbo.parquet": "6a61ba6d3ab5f8761b2a086e00b6de19ad1537c9be1cf04207b6994a8b6814d4",
+    "responses_fallback\\tedlium2_test\\openai__whisper-small.en.parquet": "0ec45485ea5d6260365ee29df0d8fb8c4d052ce76a9c04caaa9d06fe2fe449ca"
+  },
+  "whisper_guard": "fallback"
+}
