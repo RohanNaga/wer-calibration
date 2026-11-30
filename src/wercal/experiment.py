@@ -354,6 +354,98 @@ def run_discrimination(config, regularization=None, selection=None, jobs=1):
     print({k: v for k, v in record.items() if k in ("gate_gap_pp", "gate_passed", "score_test", "discrimination")})
 
 
+def run_cross_corpus(config, step="score", selection=None, draws=200, jobs=1):
+    """Cross-corpus protocol. Steps: score (dev selects ridges; test once), then test-only bootstrap and sensitivity."""
+    import pandas as pd
+    from wercal.eval import cross_corpus as cc
+    from wercal.eval import cross_dataset, extras
+    from wercal.irt import counts, offset
+    modules = (cross_dataset, cc, extras, counts, offset)
+    code = {f"{Path(m.__file__).parent.name}/{Path(m.__file__).name}": file_hash(Path(m.__file__)) for m in modules}
+    result = paths.DATA_DIR / "cross_corpus"
+    dev = config.phase == "dev"
+    if dev and step != "score":
+        raise ValueError("bootstrap and sensitivity run on test only")
+    if not dev:
+        if selection is None:
+            raise ValueError("test requires --selection pointing to the dev selection.json")
+        chosen = read_json(selection)
+        if chosen["code_sha256"] != code or chosen["regularization"] != config.regularization:
+            raise ValueError("dev selection was made with different code or regularization")
+        if not chosen["gate_passed"]:
+            raise ValueError("the dev validity gate failed; test is not scored")
+        scored = (result / "predictions.csv").exists()
+        if step == "score" and scored:
+            raise ValueError(f"test has already been scored: {result}")
+        if step != "score" and not scored:
+            raise ValueError("score test before the bootstrap and sensitivity steps")
+    rows, hashes = load_responses(config)
+    regularization = 0.3 if dev else config.regularization
+    data = extras.Data(rows, regularization, config.seed)
+    record = {"code_sha256": code, "regularization": regularization, "responses": hashes, "post_hoc": True,
+              "created_utc": datetime.now(timezone.utc).isoformat()}
+    specs = cc.dev_specs() if dev else {
+        **{m: (m, None) for m in cc.FROZEN}, **{m: (m, g) for m, g in chosen["ridges"].items()}}
+    result.mkdir(parents=True, exist_ok=True)
+    if step == "bootstrap":
+        parts = result / "draws"
+        parts.mkdir(exist_ok=True)
+        todo = [d for d in range(draws) if not (parts / f"{d:04d}.csv").exists()]
+        LOG.info("%d of %d draws to run", len(todo), draws)
+
+        def save(frame):
+            target = parts / f"{int(frame.draw.iloc[0]):04d}.csv"
+            frame.to_csv(target.with_suffix(".tmp"), index=False)
+            target.with_suffix(".tmp").replace(target)
+
+        cc.run_draws(data, {m: specs[m] for m in cc.BOOTSTRAP_IRT}, todo, jobs, save)
+        irt = pd.concat([pd.read_csv(parts / f"{d:04d}.csv") for d in range(draws)])
+        simple = cc.simple_draws(data, 2000)
+        both = cc.summarize_draws(irt, cc.DRAW_COMPARISONS)
+        wide = cc.summarize_draws(simple, cc.DRAW_COMPARISONS[:2])
+        out = pd.concat([wide.assign(source="2000 simple draws"), both.assign(source="refit draws")])
+        out.to_csv(result / "grouped_intervals.csv", index=False)
+        simple.to_csv(result / "simple_draws.csv", index=False)
+        print(out.round(3).to_string(index=False))
+        return
+    if step == "sensitivity":
+        guarded, _ = load_responses(config, "fallback")
+        small = rows[rows.model.isin(cc.REPORT_POOL) & (rows.dataset != "ami_sdm")]
+        small_guarded = guarded[guarded.model.isin(cc.REPORT_POOL) & (guarded.dataset != "ami_sdm")]
+        for label, table in (("guarded", guarded), ("report_pool", small), ("report_pool_guarded", small_guarded)):
+            predictions = cc.evaluate(extras.Data(table, regularization, config.seed), specs, jobs)
+            if label == "guarded":
+                gap = cc.gate_gap(predictions, pd.read_csv(paths.DATA_DIR / "evaluation_fallback" / "predictions.csv"))
+                print("gap from saved guarded predictions (pp):", gap)
+            predictions.to_csv(result / f"{label}_predictions.csv", index=False)
+            summary, comparisons = cc.summarize(predictions), cc.compare(predictions)
+            summary.to_csv(result / f"{label}_summary.csv", index=False)
+            comparisons.to_csv(result / f"{label}_comparisons.csv", index=False)
+            print("==", label)
+            print(summary.round(3).to_string(index=False))
+            print(comparisons.round(3).to_string(index=False))
+        return
+    predictions = cc.evaluate(data, specs, jobs)
+    if dev:
+        predictions.to_csv(result / "candidates.csv", index=False)
+        ridges = cc.select(predictions)
+        mae = extras.absolute_error(predictions).groupby("method").error_pp.mean()
+        predictions = cc.selected(predictions, ridges)
+        record |= {"ridges": ridges, "candidate_mae_pp": mae.to_dict(),
+                   "edge_of_grid": [m for m, g in ridges.items() if g in (cc.GRID[0], cc.GRID[-1])]}
+    saved = pd.read_csv(paths.DATA_DIR / ("evaluation_reg0.3" if dev else "evaluation") / "predictions.csv")
+    record["gate_gap_pp"] = cc.gate_gap(predictions, saved)
+    record["gate_passed"] = record["gate_gap_pp"] <= 0.02
+    summary, comparisons = cc.summarize(predictions), cc.compare(predictions)
+    for label, frame in (("predictions", predictions), ("summary", summary), ("comparisons", comparisons)):
+        frame.to_csv(result / f"{label}.csv", index=False)
+    write_json(result / ("selection.json" if dev else "provenance.json"), record)
+    print(summary.round(3).to_string(index=False))
+    print(comparisons.round(3).to_string(index=False))
+    print({k: v for k, v in record.items() if k in ("ridges", "candidate_mae_pp", "edge_of_grid", "gate_gap_pp",
+                                                    "gate_passed")})
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, type=Path)
@@ -392,6 +484,11 @@ def main(argv=None):
     disc.add_argument("--regularization", type=float, help="override IRT L2 strength")
     disc.add_argument("--selection", type=Path, help="dev selection.json; required on test")
     disc.add_argument("--jobs", type=int, default=1)
+    cross = sub.add_parser("cross-corpus", help="post hoc cross-corpus comparison with the report's choices")
+    cross.add_argument("--step", choices=["score", "bootstrap", "sensitivity"], default="score")
+    cross.add_argument("--selection", type=Path, help="dev selection.json; required on test")
+    cross.add_argument("--draws", type=int, default=200)
+    cross.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     config = load_config(args.config)
@@ -418,6 +515,8 @@ def main(argv=None):
         run_guard(config, args.name, args.device, args.batch_size, args.selection)
     elif args.stage == "guard-select":
         run_guard_select(config)
+    elif args.stage == "cross-corpus":
+        run_cross_corpus(config, args.step, args.selection, args.draws, args.jobs)
     else:
         if args.regularization is not None and not (args.regularization > 0 and math.isfinite(args.regularization)):
             parser.error("--regularization must be positive and finite")
