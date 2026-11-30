@@ -69,7 +69,7 @@ The test stages refuse to score a second time, and test needs `--allow-test` and
 
 ## What was planned and what was post hoc
 
-- **Planned and frozen before test:** raw, ratio, 1D and 2D IRT, ridge 0.3 (frozen in `c94fe81`, test run recorded in `f76023a`).
+- **Planned and frozen before test:** raw, ratio, 1D and 2D IRT, ridge 0.3 (frozen in `9ad9477`, test run recorded in `4d02e2e`).
 - **Post hoc, designed after test results were seen:** everything else, including the target mean baseline, the
   cross-corpus table, the loop checks, the offset and discrimination models, multi-source and the new-family table.
   Their protocols were written before the fits, but they are not committed separately, so git does not timestamp them.
@@ -104,6 +104,27 @@ The test stages refuse to score a second time, and test needs `--allow-test` and
 5. Review and merge: suggested order is `irt/counts.py`, `eval/cross_dataset.py`, `eval/cross_corpus.py`, `experiment.py`.
    `main` files changed: `README.md`, `pyproject.toml`, `.gitignore`, `data/corpora.py`, `data/manifest.py`, `paths.py`,
    `score.py`, `tests/test_pipeline.py`.
+
+## Commit IDs
+
+Before the first push, on 2026-11-30, the commits were rewritten to use a GitHub no-reply address and to remove a Delta
+login and a local path from two docs. Code, results, names, dates and messages did not change, but every ID did. The
+`provenance.json` files in `results/` still cite the old IDs. Commit dates are from the local repository: GitHub only
+shows when the branch was pushed, so it does not independently confirm that the freeze came before the test run.
+
+| Old ID | ID on this branch | Commit |
+|---|---|---|
+| `ba879cb` | `65128fb` | add ASR runners, IRT calibration, evaluation harness and Delta jobs |
+| `07183d8` | `8c50950` | add AWS launcher, analysis stage and expanded experiment plan |
+| `9d4c3b1` | `ecc0a7f` | aws/run.sh: keep pgrep from matching its own command line |
+| `8dec160` | `a74bd43` | irt: raise L-BFGS iteration cap so weakly regularized fits converge |
+| `c94fe81` | `9ad9477` | freeze P3 settings: IRT regularization 0.3, record P1/P2 dev results |
+| `f76023a` | `4d02e2e` | add capped-insertion sensitivity check; record P4 test results |
+| `f0305c5` | `c648548` | add post hoc analyses: extras, insertion models, Whisper loop guards, discrimination-only IRT |
+| `89d9ebb` | `82c486b` | add cross-corpus comparison: condition offset IRT and grouped resampling |
+| `8c7fe17` | `10082b4` | manifest: make the AMI key's control character visible |
+| `05ed4b3` | `9cbb26a` | add result tables, reproduction script and separately written checks |
+| `4be4e1f` | `d110d6d` | add HANDOFF.md, bring the plan up to date, archive the November 13 drafts |
 
 ## Where things are
 
