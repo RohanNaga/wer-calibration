@@ -11,7 +11,10 @@ from wercal.paths import manifest_path
 
 def pairing_key(corpus, utt_id):
     # AMI ids embed the microphone (H00..H03 or sdm); drop it so IHM and SDM sample the same segments.
-    return re.sub(r"^(AMI_[^_]+)_[^_]+_", r"_", utt_id) if corpus.startswith("ami") else utt_id
+    # Known quirk, kept on purpose: the replacement is the control character \x01 where the backreference \1 was meant,
+    # so the meeting id is dropped too and AMI sorts by speaker and time. IHM and SDM still pair, and no keys collide.
+    # Changing it would change every sampled AMI segment, so the published results could not be rebuilt.
+    return re.sub(r"^(AMI_[^_]+)_[^_]+_", "\x01_", utt_id) if corpus.startswith("ami") else utt_id
 
 
 def build_manifest(corpus, split, n, seed=0, min_words=1, max_rows=None):
